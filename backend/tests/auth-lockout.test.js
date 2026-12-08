@@ -109,7 +109,8 @@ describe("Account-based login cooldown", () => {
       (error) =>
         error.statusCode === 429 &&
         error.code === "ACCOUNT_LOGIN_COOLDOWN" &&
-        error.retryAfterSeconds > 0,
+        error.retryAfterSeconds > 0 &&
+        /Try again in \d+ minute/.test(error.message),
     );
 
     assert.equal(harness.authCalls, 5);

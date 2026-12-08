@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import express from "express";
 import { createApp } from "../src/server.js";
+import { formatRetryDuration } from "../src/utils/retryDuration.js";
 
 let app;
 let server;
@@ -38,12 +39,13 @@ async function assertLimit(path, max) {
   }
   const limited = await post(path);
   assert.equal(limited.status, 429, `${path} should be rate limited after ${max} requests`);
-  assert.ok(Number(limited.headers.get("retry-after")) > 0, "429 responses should include Retry-After");
+  const retryAfter = Number(limited.headers.get("retry-after"));
+  assert.ok(retryAfter > 0, "429 responses should include Retry-After");
   assert.deepEqual(await limited.json(), {
     success: false,
     error: {
       code: "RATE_LIMIT",
-      message: "Too many requests. Please retry after the indicated time.",
+      message: `Too many requests. Please try again in ${formatRetryDuration(retryAfter)}.`,
     },
   });
 }
@@ -113,12 +115,13 @@ describe("API rate limits", () => {
     ]) {
       const limited = await post(path);
       assert.equal(limited.status, 429, `${path} should have its independent ${limit}-request limit`);
-      assert.ok(Number(limited.headers.get("retry-after")) > 0);
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(retryAfter > 0);
       assert.deepEqual(await limited.json(), {
         success: false,
         error: {
           code: "RATE_LIMIT",
-          message: "Too many requests. Please retry after the indicated time.",
+          message: `Too many requests. Please try again in ${formatRetryDuration(retryAfter)}.`,
         },
       });
     }
@@ -149,12 +152,13 @@ describe("API rate limits", () => {
       }
       const limited = await fetch(`${started.url}/api/health`);
       assert.equal(limited.status, 429);
-      assert.ok(Number(limited.headers.get("retry-after")) > 0);
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(retryAfter > 0);
       assert.deepEqual(await limited.json(), {
         success: false,
         error: {
           code: "RATE_LIMIT",
-          message: "Too many requests. Please retry after the indicated time.",
+          message: `Too many requests. Please try again in ${formatRetryDuration(retryAfter)}.`,
         },
       });
     } finally {

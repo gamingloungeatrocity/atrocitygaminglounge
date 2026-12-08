@@ -6,6 +6,7 @@ import { staffRepository } from "../repositories/staff.repository.js";
 import { accountLoginLockoutRepository } from "../repositories/accountLoginLockout.repository.js";
 import { recordAuditLog } from "../utils/audit.js";
 import { ApiError } from "../utils/errors.js";
+import { formatRetryDuration } from "../utils/retryDuration.js";
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOGIN_COOLDOWN_SECONDS = 15 * 60;
@@ -19,7 +20,7 @@ function createLoginCooldownError(lockedUntil) {
   const error = new ApiError(
     429,
     "ACCOUNT_LOGIN_COOLDOWN",
-    "Too many failed sign-in attempts. Try again after the cooldown.",
+    `Too many failed sign-in attempts. Try again in ${formatRetryDuration(retryAfterSeconds)}.`,
   );
   error.retryAfterSeconds = Math.max(1, retryAfterSeconds);
   return error;
@@ -29,7 +30,7 @@ function createLoginInProgressError(retryAfterSeconds) {
   const error = new ApiError(
     429,
     "ACCOUNT_LOGIN_IN_PROGRESS",
-    "A sign-in attempt for this account is already being processed. Try again shortly.",
+    `A sign-in attempt for this account is already being processed. Try again in ${formatRetryDuration(retryAfterSeconds)}.`,
   );
   error.retryAfterSeconds = Math.max(1, retryAfterSeconds || 1);
   return error;
