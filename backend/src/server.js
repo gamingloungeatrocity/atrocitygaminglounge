@@ -27,7 +27,7 @@ export function createApp() {
   const app = express();
 
   // Render's public load balancer is the single trusted proxy hop.
-  app.set("trust proxy", 1);
+  app.set("trust proxy", 3);
 
   app.use(
     helmet({
