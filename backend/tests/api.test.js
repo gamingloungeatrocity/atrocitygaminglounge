@@ -721,42 +721,9 @@ describe("Express REST API Security Integration", () => {
     assert.equal(json.success, true);
   });
 
-  it("protects the client IP diagnostic and disables caching", async () => {
-    const previousSecret = process.env.IP_DEBUG_SECRET;
-    process.env.IP_DEBUG_SECRET = "test-debug-secret";
-
-    try {
-      for (const headers of [{}, { "X-Debug-Token": "incorrect" }]) {
-        const unauthorized = await fetch(`${baseUrl}/api/debug/client-ip`, { headers });
-        assert.equal(unauthorized.status, 401);
-        assert.equal(unauthorized.headers.get("cache-control"), "no-store");
-      }
-
-      const response = await fetch(`${baseUrl}/api/debug/client-ip`, {
-        headers: {
-          "X-Debug-Token": "test-debug-secret",
-          "X-Forwarded-For": "203.0.113.17",
-          "CF-Connecting-IP": "198.51.100.22",
-          "True-Client-IP": "192.0.2.31",
-        },
-      });
-      const json = await response.json();
-
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get("cache-control"), "no-store");
-      assert.equal(json.data.ip, "203.0.113.17");
-      assert.deepEqual(json.data.ips, ["203.0.113.17"]);
-      assert.equal(json.data.socketRemoteAddress, "::ffff:127.0.0.1");
-      assert.equal(json.data.xForwardedFor, "203.0.113.17");
-      assert.equal(json.data.cfConnectingIp, "198.51.100.22");
-      assert.equal(json.data.trueClientIp, "192.0.2.31");
-    } finally {
-      if (previousSecret === undefined) {
-        delete process.env.IP_DEBUG_SECRET;
-      } else {
-        process.env.IP_DEBUG_SECRET = previousSecret;
-      }
-    }
+  it("does not expose the temporary client IP diagnostic endpoint", async () => {
+    const res = await fetch(`${baseUrl}/api/debug/client-ip`);
+    assert.equal(res.status, 404);
   });
 
   it("blocks unauthenticated access to protected Admin, Staff, Bookings & Payments endpoints", async () => {

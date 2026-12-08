@@ -61,18 +61,34 @@ describe("API rate limits", () => {
     await close(server);
   });
 
-  it("uses a single trusted proxy hop and ignores spoofed addresses before the forwarded client IP", async () => {
-    assert.equal(app.get("trust proxy"), 1);
+  it("uses three trusted proxy hops and ignores spoofed addresses before the forwarded client IP", async () => {
+    assert.equal(app.get("trust proxy"), 3);
     const proxyApp = express();
-    proxyApp.set("trust proxy", 1);
-    proxyApp.get("/", (req, res) => res.json({ ip: req.ip }));
+    proxyApp.set("trust proxy", 3);
+    proxyApp.get("/", (req, res) => res.json({ ip: req.ip, ips: req.ips }));
     const started = await listen(proxyApp);
     try {
-      const response = await fetch(started.url, {
-        headers: { "X-Forwarded-For": "198.51.100.99, 203.0.113.42" },
+      const normalResponse = await fetch(started.url, {
+        headers: {
+          "X-Forwarded-For": "223.237.190.116, 172.68.175.120, 10.28.242.133",
+        },
       });
-      assert.equal(response.status, 200);
-      assert.deepEqual(await response.json(), { ip: "203.0.113.42" });
+      assert.equal(normalResponse.status, 200);
+      assert.deepEqual(await normalResponse.json(), {
+        ip: "223.237.190.116",
+        ips: ["223.237.190.116", "172.68.175.120", "10.28.242.133"],
+      });
+
+      const spoofedResponse = await fetch(started.url, {
+        headers: {
+          "X-Forwarded-For": "198.51.100.99, 223.237.190.116, 172.68.175.120, 10.28.242.133",
+        },
+      });
+      assert.equal(spoofedResponse.status, 200);
+      assert.deepEqual(await spoofedResponse.json(), {
+        ip: "223.237.190.116",
+        ips: ["223.237.190.116", "172.68.175.120", "10.28.242.133"],
+      });
     } finally {
       await close(started.listener);
     }

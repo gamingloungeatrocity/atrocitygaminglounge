@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
-import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
 import helmet from "helmet";
 import { env, isCashfreeConfigured, isSupabaseConfigured } from "./config/supabase.js";
@@ -26,7 +25,7 @@ const __dirname = path.dirname(__filename);
 export function createApp() {
   const app = express();
 
-  // Render's public load balancer is the single trusted proxy hop.
+  // The observed public ingress currently presents a three-hop proxy chain.
   app.set("trust proxy", 3);
 
   app.use(
@@ -73,38 +72,6 @@ export function createApp() {
       skip: (req) => req.originalUrl.split("?")[0].replace(/\/+$/, "").toLowerCase() === "/api/payments/cashfree/webhook",
     }),
   );
-
-  app.get("/api/debug/client-ip", (req, res) => {
-    res.set("Cache-Control", "no-store");
-
-    const expectedToken = process.env.IP_DEBUG_SECRET || "";
-    const providedToken = req.get("X-Debug-Token") || "";
-    const expectedDigest = createHash("sha256").update(expectedToken, "utf8").digest();
-    const providedDigest = createHash("sha256").update(providedToken, "utf8").digest();
-    const tokenIsValid =
-      expectedToken.length > 0 &&
-      providedToken.length > 0 &&
-      timingSafeEqual(expectedDigest, providedDigest);
-
-    if (!tokenIsValid) {
-      return res.status(401).json({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Invalid debug token." },
-      });
-    }
-
-    return res.json({
-      success: true,
-      data: {
-        ip: req.ip,
-        ips: req.ips,
-        socketRemoteAddress: req.socket.remoteAddress,
-        xForwardedFor: req.get("X-Forwarded-For") || null,
-        cfConnectingIp: req.get("CF-Connecting-IP") || null,
-        trueClientIp: req.get("True-Client-IP") || null,
-      },
-    });
-  });
 
   // Health check
   app.get("/api/health", (_req, res) => {
