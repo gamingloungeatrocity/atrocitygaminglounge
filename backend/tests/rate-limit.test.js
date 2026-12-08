@@ -125,7 +125,7 @@ describe("API rate limits", () => {
 
     await assertLimit("/api/bookings", 10);
     await assertLimit("/api/group-bookings", 5);
-    await assertLimit("/api/auth/login", 5);
+    await assertLimit("/api/auth/login", 20);
     await assertLimit("/api/tournaments/2d7f0f8e-b581-4efb-9dad-c1b31e4d27a3/register", 5);
   });
 

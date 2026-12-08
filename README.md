@@ -59,6 +59,10 @@ Run the SQL scripts in your **Supabase SQL Editor** in the following order:
 4. `supabase/migrations/004_content_library.sql`: Adds admin-managed games, tournament cover fields, and the `lounge-covers` Storage bucket integration used by the backend.
 5. `supabase/migrations/005_remove_demo_tournaments.sql`: Removes the original demo tournament rows; admin-created tournaments are preserved.
 6. `supabase/migrations/006_cashfree_payment_status.sql`: Adds the server-only, atomic Cashfree payment status RPC used by backend verification and webhooks.
+7. `supabase/migrations/007_account_login_lockouts.sql`: Adds server-only persistent state for consecutive failed admin/staff login attempts and cooldowns.
+8. `supabase/migrations/008_serialize_account_login_attempts.sql`: Adds privileged per-account attempt leases so simultaneous login requests cannot bypass the failed-attempt threshold.
+
+Apply the migrations in order before deploying backend code that calls their RPC functions.
 
 ---
 

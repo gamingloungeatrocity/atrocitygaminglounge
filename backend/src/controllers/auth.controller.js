@@ -7,6 +7,12 @@ export const authController = {
       const data = await authService.login({ ...req.validatedBody, ipAddress: req.ip });
       return res.json({ success: true, data });
     } catch (err) {
+      if (
+        ["ACCOUNT_LOGIN_COOLDOWN", "ACCOUNT_LOGIN_IN_PROGRESS"].includes(err?.code) &&
+        Number.isInteger(err.retryAfterSeconds)
+      ) {
+        res.set("Retry-After", String(Math.max(1, err.retryAfterSeconds)));
+      }
       return next(err);
     }
   },
