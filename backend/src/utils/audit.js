@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "../config/supabase.js";
+import { logEvent } from "./logger.js";
 
 export async function recordAuditLog({
   actorId = null,
@@ -23,6 +24,9 @@ export async function recordAuditLog({
       ip_address: ipAddress,
     });
   } catch (err) {
-    console.error("[audit_log_error]", err?.message || err);
+    logEvent("error", "AUDIT_LOG_WRITE_FAILED", {
+      errorCode: err?.code,
+      errorName: err?.name,
+    });
   }
 }

@@ -3,6 +3,7 @@ import { recordAuditLog } from "../utils/audit.js";
 import { ApiError, generateCode } from "../utils/errors.js";
 import { normalizeIndianPhone, slugify } from "../utils/time.js";
 import { removeCover } from "./media.service.js";
+import { logEvent } from "../utils/logger.js";
 
 export const tournamentService = {
   async listPublic() {
@@ -120,6 +121,11 @@ export const tournamentService = {
       p_notes: input.notes || null,
     });
 
+    logEvent("info", "TOURNAMENT_REGISTRATION_CREATED", {
+      bookingType: "tournament",
+      bookingStatus: reg.registration_status,
+      paymentStatus: reg.payment_status,
+    });
     return {
       ...reg,
       tournaments: {

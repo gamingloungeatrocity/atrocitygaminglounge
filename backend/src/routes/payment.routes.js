@@ -9,11 +9,13 @@ import { validateBody } from "../middleware/validateRequest.js";
 const router = Router();
 
 const cashfreeOrderLimiter = createRateLimiter({
+  name: "cashfree-order",
   windowMs: 10 * 60 * 1000,
   max: 5,
 });
 
 const cashfreeVerificationLimiter = createRateLimiter({
+  name: "cashfree-verification",
   windowMs: 10 * 60 * 1000,
   max: 20,
 });

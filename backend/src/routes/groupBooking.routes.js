@@ -9,6 +9,7 @@ import { validateBody } from "../middleware/validateRequest.js";
 const router = Router();
 
 const limiter = createRateLimiter({
+  name: "group-bookings",
   windowMs: 10 * 60 * 1000,
   max: 5,
 });

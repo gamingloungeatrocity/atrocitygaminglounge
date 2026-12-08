@@ -41,4 +41,20 @@ describe("Supabase Auth fetch timeout", () => {
     caller.abort(new Error("Caller cancelled."));
     await assert.rejects(request, /Caller cancelled/);
   });
+
+  it("does not report a timeout after a successful response", async () => {
+    const originalWarn = console.warn;
+    const warnings = [];
+    console.warn = (message) => warnings.push(message);
+
+    try {
+      const timedFetch = createTimedFetch(async () => new Response(null, { status: 204 }), 5);
+      const response = await timedFetch("https://supabase.example/auth");
+      assert.equal(response.status, 204);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      assert.deepEqual(warnings, []);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
 });

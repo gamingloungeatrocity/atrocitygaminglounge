@@ -7,6 +7,7 @@ import { tournamentRepository } from "../repositories/tournament.repository.js";
 import { recordAuditLog } from "../utils/audit.js";
 import { ApiError, generateCode } from "../utils/errors.js";
 import { normalizeIndianPhone } from "../utils/time.js";
+import { logEvent } from "../utils/logger.js";
 
 const CASHFREE_API_VERSION_FALLBACK = "2023-08-01";
 
@@ -95,34 +96,36 @@ async function logCashfreeApiFailure(response, config, endpoint, operation) {
     }
   }
 
-  const errorCode = sanitizeCashfreeText(payload?.code || payload?.error_code || "");
   const errorType = sanitizeCashfreeText(payload?.type || "");
   const errorMessage = sanitizeCashfreeText(payload?.message || response.statusText || `HTTP ${response.status}`);
-  const requestId = sanitizeCashfreeText(
+  const rawErrorCode = String(payload?.code || payload?.error_code || "");
+  const errorCode = /^[a-zA-Z0-9_-]{1,64}$/.test(rawErrorCode) ? rawErrorCode : undefined;
+  const rawRequestId =
     response.headers.get("x-request-id") ||
-      response.headers.get("x-cf-request-id") ||
-      response.headers.get("x-cashfree-request-id") ||
-      payload?.cf_request_id ||
-      payload?.request_id ||
-      "",
-    120,
-  );
+    response.headers.get("x-cf-request-id") ||
+    response.headers.get("x-cashfree-request-id") ||
+    payload?.cf_request_id ||
+    payload?.request_id ||
+    "";
+  const requestId =
+    typeof rawRequestId === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(rawRequestId)
+      ? rawRequestId
+      : undefined;
   const authenticationFailure =
     response.status === 401 ||
     response.status === 403 ||
     /authentication/i.test(errorType) ||
     /authentication failed/i.test(errorMessage);
 
-  console.error("[cashfree_api_error]", {
+  logEvent("error", "CASHFREE_API_REQUEST_FAILED", {
     operation,
     environment: config.environment,
     endpoint,
     apiVersion: config.apiVersion,
-    status: response.status,
-    cashfreeErrorCode: errorCode || null,
-    cashfreeErrorType: errorType || null,
-    cashfreeErrorMessage: errorMessage || null,
-    requestId: requestId || null,
+    statusCode: response.status,
+    errorCode,
+    requestId,
+    reason: authenticationFailure ? "authentication_failed" : "provider_error",
   });
 
   return { authenticationFailure };
@@ -196,13 +199,19 @@ function assertCashfreeAmount(order, payment) {
 }
 
 async function applyCashfreeStatus(payment, paymentStatus, metadata = {}, cashfreePaymentId = null) {
-  return paymentRepository.applyCashfreeStatus({
+  const updated = await paymentRepository.applyCashfreeStatus({
     paymentId: payment.id,
     paymentStatus,
     cashfreePaymentId,
     paidAt: paymentStatus === "paid" ? new Date().toISOString() : null,
     metadata,
   });
+  logEvent(paymentStatus === "failed" ? "warn" : "info", "PAYMENT_STATUS_VERIFIED", {
+    bookingType: payment.booking_type,
+    environment: env.cashfreeEnv,
+    paymentStatus,
+  });
+  return updated;
 }
 
 async function reconcileCashfreeOrder(payment) {
@@ -213,7 +222,7 @@ async function reconcileCashfreeOrder(payment) {
     headers: config.headers,
   });
   if (!cfRes.ok) {
-    const failure = await logCashfreeApiFailure(cfRes, config, `${config.apiBaseUrl}/orders/{order_id}`, "order verification");
+    const failure = await logCashfreeApiFailure(cfRes, config, `${config.apiBaseUrl}/orders`, "order verification");
     throw cashfreeApiError("payment verification", failure.authenticationFailure);
   }
 
@@ -280,6 +289,10 @@ export const paymentService = {
    */
   async createCashfreeOrder({ booking_type, record_id, reference, customer_phone }) {
     const cashfreeConfig = getCashfreeConfig();
+    logEvent("info", "CASHFREE_ORDER_CREATION_STARTED", {
+      bookingType: booking_type,
+      environment: cashfreeConfig.environment,
+    });
 
     let amountInr = 0;
     let customerName = "Gamer";
@@ -386,6 +399,11 @@ export const paymentService = {
         payment_session_id: order.payment_session_id,
       },
     });
+    logEvent("info", "CASHFREE_ORDER_CREATED", {
+      bookingType: booking_type,
+      environment: cashfreeConfig.environment,
+      paymentStatus: "pending",
+    });
     return {
       order_id: order.order_id,
       cf_order_id: String(order.cf_order_id || ""),
@@ -402,6 +420,7 @@ export const paymentService = {
    */
   async verifyCashfreePayment({ order_id, reference, customer_phone }) {
     getCashfreeConfig();
+    logEvent("info", "PAYMENT_VERIFICATION_STARTED", { environment: env.cashfreeEnv });
 
     const payment = await paymentRepository.findByCashfreeOrderId(order_id);
     if (!payment) {
@@ -411,8 +430,21 @@ export const paymentService = {
     const record = await findLinkedRecord(payment);
     if (!record) throw new ApiError(404, "NOT_FOUND", "The linked booking or registration was not found.");
     assertPaymentOwner(record, { reference, customer_phone });
-    if (payment.payment_status === "paid") return payment;
-    return reconcileCashfreeOrder(payment);
+    if (payment.payment_status === "paid") {
+      logEvent("info", "PAYMENT_VERIFICATION_COMPLETED", {
+        bookingType: payment.booking_type,
+        environment: env.cashfreeEnv,
+        paymentStatus: "paid",
+      });
+      return payment;
+    }
+    const updated = await reconcileCashfreeOrder(payment);
+    logEvent("info", "PAYMENT_VERIFICATION_COMPLETED", {
+      bookingType: payment.booking_type,
+      environment: env.cashfreeEnv,
+      paymentStatus: updated.payment_status,
+    });
+    return updated;
   },
 
   /**
@@ -426,7 +458,14 @@ export const paymentService = {
     if (!payment) return null;
 
     if (!["PAYMENT_SUCCESS_WEBHOOK", "PAYMENT_FAILED_WEBHOOK"].includes(event?.type)) return null;
-    return reconcileCashfreeOrder(payment);
+    const updated = await reconcileCashfreeOrder(payment);
+    logEvent("info", "CASHFREE_WEBHOOK_PROCESSED", {
+      bookingType: payment.booking_type,
+      environment: env.cashfreeEnv,
+      eventType: event.type,
+      paymentStatus: updated.payment_status,
+    });
+    return updated;
   },
 
   /**
@@ -482,6 +521,11 @@ export const paymentService = {
       ipAddress,
     });
 
+    logEvent("info", "OFFLINE_PAYMENT_RECORDED", {
+      bookingType: booking_type,
+      method: payment_method,
+      paymentStatus: "paid",
+    });
     return payment;
   },
 
@@ -507,6 +551,10 @@ export const paymentService = {
       ipAddress,
     });
 
+    logEvent("info", "MANUAL_PAYMENT_STATUS_UPDATED", {
+      bookingType: existing.booking_type,
+      paymentStatus,
+    });
     return updated;
   },
 };

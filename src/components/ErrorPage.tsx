@@ -123,8 +123,8 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
     return { failed: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("Unhandled application error", error, info);
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    console.error("Unhandled application error", { name: error.name });
   }
 
   render() {

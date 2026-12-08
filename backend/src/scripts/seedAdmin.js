@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { getSupabaseAdmin } from "../config/supabase.js";
+import { logEvent } from "../utils/logger.js";
 
 /**
  * Creates the initial Admin user in Supabase Auth + `staff_profiles`
@@ -14,7 +15,7 @@ async function main() {
   const fullName = (process.env.ADMIN_FULL_NAME || "Lounge Administrator").trim();
 
   if (!email || password.length < 8) {
-    console.error("Set ADMIN_EMAIL and a strong ADMIN_PASSWORD (min 8 chars) in backend/.env or environment.");
+    logEvent("error", "ADMIN_SEED_CONFIGURATION_INVALID");
     process.exit(1);
   }
 
@@ -27,7 +28,7 @@ async function main() {
     .maybeSingle();
 
   if (existingProfile) {
-    console.log(`Admin profile already exists for ${email} (role: ${existingProfile.role}).`);
+    logEvent("info", "ADMIN_SEED_PROFILE_EXISTS");
     process.exit(0);
   }
 
@@ -39,7 +40,10 @@ async function main() {
   });
 
   if (authErr || !authData?.user) {
-    console.error("Failed to create Supabase Auth user:", authErr?.message);
+    logEvent("error", "ADMIN_SEED_AUTH_USER_CREATE_FAILED", {
+      errorCode: authErr?.code,
+      errorName: authErr?.name,
+    });
     process.exit(1);
   }
 
@@ -52,15 +56,21 @@ async function main() {
   });
 
   if (profErr) {
-    console.error("Failed to insert staff_profiles row:", profErr.message);
+    logEvent("error", "ADMIN_SEED_PROFILE_INSERT_FAILED", {
+      errorCode: profErr.code,
+      errorName: profErr.name,
+    });
     await supabase.auth.admin.deleteUser(authData.user.id);
     process.exit(1);
   }
 
-  console.log(`Admin user created cleanly for ${email}.`);
+  logEvent("info", "ADMIN_SEED_COMPLETED");
 }
 
 main().catch((err) => {
-  console.error(err);
+  logEvent("error", "ADMIN_SEED_FAILED", {
+    errorCode: err?.code,
+    errorName: err?.name,
+  });
   process.exit(1);
 });

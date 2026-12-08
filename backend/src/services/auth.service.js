@@ -7,6 +7,7 @@ import { accountLoginLockoutRepository } from "../repositories/accountLoginLocko
 import { recordAuditLog } from "../utils/audit.js";
 import { ApiError } from "../utils/errors.js";
 import { formatRetryDuration } from "../utils/retryDuration.js";
+import { logEvent } from "../utils/logger.js";
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOGIN_COOLDOWN_SECONDS = 15 * 60;
@@ -53,14 +54,28 @@ export function createLoginService({
 
     const normalizedEmail = email.trim().toLowerCase();
     const accountHash = createHmac("sha256", hashSecret).update(normalizedEmail).digest("hex");
+    logEvent("info", "LOGIN_ATTEMPT_RECEIVED", { portal: portal || "unknown" });
     const attemptToken = randomUUID();
     const attempt = await lockoutRepository.beginAttempt(
       accountHash,
       attemptToken,
       LOGIN_ATTEMPT_LEASE_SECONDS,
     );
-    if (attempt.lockedUntil) throw createLoginCooldownError(attempt.lockedUntil);
-    if (!attempt.acquired) throw createLoginInProgressError(attempt.retryAfterSeconds);
+    if (attempt.lockedUntil) {
+      logEvent("warn", "LOGIN_REJECTED_LOCKED", {
+        portal: portal || "unknown",
+        retryAfterSeconds: attempt.retryAfterSeconds,
+      });
+      throw createLoginCooldownError(attempt.lockedUntil);
+    }
+    if (!attempt.acquired) {
+      logEvent("warn", "LOGIN_ATTEMPT_BUSY", {
+        portal: portal || "unknown",
+        retryAfterSeconds: attempt.retryAfterSeconds,
+      });
+      throw createLoginInProgressError(attempt.retryAfterSeconds);
+    }
+    logEvent("info", "LOGIN_ATTEMPT_STARTED", { portal: portal || "unknown" });
 
     let attemptCompleted = false;
     let data;
@@ -77,14 +92,41 @@ export function createLoginService({
           (!error && (!data?.user || !data?.session)) ||
           (error?.status === 400 && error?.code === "invalid_credentials");
         if (invalidCredentials) {
-          await lockoutRepository.recordFailedAttempt(
+          const lockedUntil = await lockoutRepository.recordFailedAttempt(
             accountHash,
             attemptToken,
             MAX_FAILED_LOGIN_ATTEMPTS,
             LOGIN_COOLDOWN_SECONDS,
           );
+          logEvent("warn", "LOGIN_FAILED", {
+            portal: portal || "unknown",
+            reason: "invalid_credentials",
+          });
+          if (lockedUntil) {
+            logEvent("warn", "ACCOUNT_LOCKED", {
+              portal: portal || "unknown",
+              failedAttempts: MAX_FAILED_LOGIN_ATTEMPTS,
+              retryAfterSeconds: LOGIN_COOLDOWN_SECONDS,
+            });
+          }
         } else {
           await lockoutRepository.releaseAttempt(accountHash, attemptToken);
+          logEvent("info", "LOGIN_ATTEMPT_RELEASED", {
+            portal: portal || "unknown",
+            reason: "provider_error",
+          });
+          logEvent("warn", "SUPABASE_AUTH_FAILED", {
+            portal: portal || "unknown",
+            errorCode: error?.code,
+            errorName: error?.name,
+          });
+          logEvent("info", "LOGIN_ATTEMPT_COMPLETED", { portal: portal || "unknown", reason: "provider_error" });
+        }
+        if (invalidCredentials) {
+          logEvent("info", "LOGIN_ATTEMPT_COMPLETED", {
+            portal: portal || "unknown",
+            reason: "credentials_rejected",
+          });
         }
         attemptCompleted = true;
         throw new ApiError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
@@ -92,9 +134,11 @@ export function createLoginService({
 
       await lockoutRepository.reset(accountHash, attemptToken);
       attemptCompleted = true;
+      logEvent("info", "LOGIN_ATTEMPT_COMPLETED", { portal: portal || "unknown", reason: "authenticated" });
     } catch (loginError) {
       if (!attemptCompleted) {
         await lockoutRepository.releaseAttempt(accountHash, attemptToken);
+        logEvent("info", "LOGIN_ATTEMPT_RELEASED", { portal: portal || "unknown", reason: "auth_error" });
       }
       throw loginError;
     }
@@ -123,6 +167,7 @@ export function createLoginService({
       details: { portal: portal || profile.role },
       ipAddress,
     });
+    logEvent("info", "LOGIN_SUCCESS", { portal: portal || profile.role });
 
     return {
       access_token: data.session.access_token,

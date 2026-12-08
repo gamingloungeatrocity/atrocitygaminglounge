@@ -8,6 +8,7 @@ import { validateBody } from "../middleware/validateRequest.js";
 const router = Router();
 
 const authLimiter = createRateLimiter({
+  name: "login",
   windowMs: 15 * 60 * 1000,
   max: 20,
 });

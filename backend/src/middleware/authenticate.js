@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "../config/supabase.js";
 import { ApiError } from "../utils/errors.js";
+import { logEvent } from "../utils/logger.js";
 
 export function extractBearerToken(req) {
   const header = req.headers.authorization || req.headers.Authorization;
@@ -43,6 +44,7 @@ export function createAuthenticateMiddleware({
     try {
       const token = extractBearerToken(req);
       if (!token) {
+        logEvent("warn", "AUTHENTICATION_REJECTED", { reason: "token_missing" });
         return next(new ApiError(401, "AUTH_REQUIRED", "Authentication token is required."));
       }
       const { user, profile, settings } = await verifyToken(token);
@@ -52,6 +54,10 @@ export function createAuthenticateMiddleware({
       req.loungeSettings = settings;
       return next();
     } catch (err) {
+      logEvent("warn", "AUTHENTICATION_REJECTED", {
+        errorCode: err?.code,
+        errorName: err?.name,
+      });
       return next(err);
     }
   };

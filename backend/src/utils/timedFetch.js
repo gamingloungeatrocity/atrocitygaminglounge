@@ -1,9 +1,12 @@
+import { logEvent } from "./logger.js";
+
 export function createTimedFetch(fetchImpl = globalThis.fetch, timeoutMs = 30_000) {
   return (input, init = {}) => {
     const controller = new AbortController();
     const callerSignal = init.signal;
     const abortFromCaller = () => controller.abort(callerSignal.reason);
     const timeout = setTimeout(() => {
+      logEvent("warn", "AUTH_TIMEOUT", { timeoutMs });
       controller.abort(new Error("Supabase Auth request timed out."));
       callerSignal?.removeEventListener("abort", abortFromCaller);
     }, timeoutMs);
@@ -24,6 +27,7 @@ export function createTimedFetch(fetchImpl = globalThis.fetch, timeoutMs = 30_00
       .catch((error) => {
         cleanup();
         throw error;
-      });
+      })
+      .finally(cleanup);
   };
 }

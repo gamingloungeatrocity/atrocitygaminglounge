@@ -4,6 +4,7 @@ import { pricingService } from "./pricing.service.js";
 import { recordAuditLog } from "../utils/audit.js";
 import { ApiError, generateCode } from "../utils/errors.js";
 import { getIstTodayYmd, istDateTimeToUtcIso, normalizeIndianPhone } from "../utils/time.js";
+import { logEvent } from "../utils/logger.js";
 
 export const bookingService = {
   async list(filters) {
@@ -85,6 +86,12 @@ export const bookingService = {
       });
     }
 
+    logEvent("info", "BOOKING_CREATED", {
+      bookingType: "console",
+      service: consoleRow.console_type,
+      bookingStatus: created.booking_status,
+      paymentStatus: created.payment_status,
+    });
     return { ...created, consoles: consoleRow };
   },
 

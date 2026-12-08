@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { imageSize } from "image-size";
 import { getSupabaseAdmin } from "../config/supabase.js";
 import { ApiError } from "../utils/errors.js";
+import { logEvent } from "../utils/logger.js";
 
 export const MEDIA_BUCKET = "lounge-covers";
 
@@ -12,10 +13,10 @@ async function ensureBucket() {
     fileSizeLimit: "7MB",
   });
   if (createError && !/already exists|already been created|already exist|duplicate|resource exists/i.test(createError.message || "")) {
-    console.error("[media_bucket_create_failed]", {
-      message: createError.message,
-      status: createError.status,
-      statusCode: createError.statusCode,
+    logEvent("error", "MEDIA_BUCKET_CREATE_FAILED", {
+      statusCode: createError.statusCode || createError.status,
+      errorCode: createError.code,
+      errorName: createError.name,
     });
     throw new ApiError(503, "MEDIA_STORAGE_UNAVAILABLE", "Unable to create the Supabase Storage bucket.");
   }
@@ -24,10 +25,10 @@ async function ensureBucket() {
     fileSizeLimit: "7MB",
   });
   if (updateError) {
-    console.error("[media_bucket_update_failed]", {
-      message: updateError.message,
-      status: updateError.status,
-      statusCode: updateError.statusCode,
+    logEvent("error", "MEDIA_BUCKET_UPDATE_FAILED", {
+      statusCode: updateError.statusCode || updateError.status,
+      errorCode: updateError.code,
+      errorName: updateError.name,
     });
     throw new ApiError(503, "MEDIA_STORAGE_UNAVAILABLE", "Unable to configure the Supabase Storage bucket.");
   }
@@ -53,10 +54,10 @@ export async function uploadCover(file, folder) {
     cacheControl: "3600",
   });
   if (error) {
-    console.error("[media_upload_failed]", {
-      message: error.message,
-      status: error.status,
-      statusCode: error.statusCode,
+    logEvent("error", "MEDIA_UPLOAD_FAILED", {
+      statusCode: error.statusCode || error.status,
+      errorCode: error.code,
+      errorName: error.name,
     });
     throw new ApiError(503, "MEDIA_STORAGE_UNAVAILABLE", "The image could not be saved to Supabase Storage.");
   }

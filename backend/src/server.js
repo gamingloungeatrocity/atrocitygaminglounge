@@ -7,6 +7,7 @@ import helmet from "helmet";
 import { env, isCashfreeConfigured, isSupabaseConfigured } from "./config/supabase.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
+import { logEvent } from "./utils/logger.js";
 import authRoutes from "./routes/auth.routes.js";
 import bookingRoutes from "./routes/booking.routes.js";
 import consoleRoutes from "./routes/console.routes.js";
@@ -67,6 +68,7 @@ export function createApp() {
   app.use(
     "/api",
     createRateLimiter({
+      name: "general-api",
       windowMs: 15 * 60 * 1000,
       max: 300,
       skip: (req) => req.originalUrl.split("?")[0].replace(/\/+$/, "").toLowerCase() === "/api/payments/cashfree/webhook",
@@ -141,11 +143,15 @@ const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filen
 if (isDirectRun) {
   const app = createApp();
   app.listen(env.port, () => {
-    console.log(`Atrocity Gaming Lounge backend running on http://localhost:${env.port}`);
+    logEvent("info", "ENVIRONMENT_CONFIGURATION_LOADED", {
+      nodeEnv: env.nodeEnv,
+      supabaseConfigured: isSupabaseConfigured(),
+      cashfreeConfigured: isCashfreeConfigured(),
+    });
+    logEvent("info", "SERVER_STARTED_SUCCESSFULLY", { port: env.port });
+    logEvent("info", "SERVER_LISTENING", { port: env.port });
     if (!isSupabaseConfigured()) {
-      console.warn(
-        "[WARN] Supabase environment variables are not set in backend/.env. Copy backend/.env.example and set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY.",
-      );
+      logEvent("warn", "SUPABASE_CONFIGURATION_MISSING");
     }
   });
 }

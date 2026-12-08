@@ -1,17 +1,32 @@
 import { getSupabaseAdmin } from "../config/supabase.js";
+import { logEvent } from "../utils/logger.js";
 
 function firstRow(data) {
   return Array.isArray(data) ? data[0] || null : data || null;
 }
 
+async function callLockoutRpc(rpcName, args) {
+  try {
+    const { data, error } = await getSupabaseAdmin().rpc(rpcName, args);
+    if (error) throw error;
+    return data;
+  } catch (error) {
+    logEvent("error", "SUPABASE_RPC_FAILED", {
+      rpcName,
+      errorCode: error?.code,
+      errorName: error?.name,
+    });
+    throw error;
+  }
+}
+
 export const accountLoginLockoutRepository = {
   async beginAttempt(accountHash, attemptToken, leaseSeconds) {
-    const { data, error } = await getSupabaseAdmin().rpc("begin_account_login_attempt", {
+    const data = await callLockoutRpc("begin_account_login_attempt", {
       p_account_hash: accountHash,
       p_attempt_token: attemptToken,
       p_lease_seconds: leaseSeconds,
     });
-    if (error) throw error;
     const result = firstRow(data);
     return {
       acquired: result?.attempt_acquired === true,
@@ -21,29 +36,26 @@ export const accountLoginLockoutRepository = {
   },
 
   async recordFailedAttempt(accountHash, attemptToken, maxFailedAttempts, cooldownSeconds) {
-    const { data, error } = await getSupabaseAdmin().rpc("complete_account_login_failure", {
+    const data = await callLockoutRpc("complete_account_login_failure", {
       p_account_hash: accountHash,
       p_attempt_token: attemptToken,
       p_max_failed_attempts: maxFailedAttempts,
       p_cooldown_seconds: cooldownSeconds,
     });
-    if (error) throw error;
     return firstRow(data)?.locked_until || null;
   },
 
   async reset(accountHash, attemptToken) {
-    const { error } = await getSupabaseAdmin().rpc("complete_account_login_success", {
+    await callLockoutRpc("complete_account_login_success", {
       p_account_hash: accountHash,
       p_attempt_token: attemptToken,
     });
-    if (error) throw error;
   },
 
   async releaseAttempt(accountHash, attemptToken) {
-    const { error } = await getSupabaseAdmin().rpc("release_account_login_attempt", {
+    await callLockoutRpc("release_account_login_attempt", {
       p_account_hash: accountHash,
       p_attempt_token: attemptToken,
     });
-    if (error) throw error;
   },
 };

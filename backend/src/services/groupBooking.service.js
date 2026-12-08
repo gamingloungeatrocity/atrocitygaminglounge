@@ -10,6 +10,7 @@ import {
   parseTimeToMinutes,
 } from "../utils/time.js";
 import { settingsRepository } from "../repositories/settings.repository.js";
+import { logEvent } from "../utils/logger.js";
 
 export const groupBookingService = {
   async list(filters) {
@@ -72,6 +73,12 @@ export const groupBookingService = {
       notes: input.notes?.trim() || null,
     });
 
+    logEvent("info", "BOOKING_CREATED", {
+      bookingType: "group",
+      service: "whole-lounge",
+      bookingStatus: created.booking_status,
+      paymentStatus: created.payment_status,
+    });
     return created;
   },
 

@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_AUTH_REQUEST_TIMEOUT_MS } from "./authTiming.js";
 import { createTimedFetch } from "../utils/timedFetch.js";
+import { logEvent } from "../utils/logger.js";
 
 if (process.env.NODE_ENV !== "production") {
   dotenv.config();
@@ -71,6 +72,7 @@ export function getSupabaseAdmin() {
     _adminClient = createClient(env.supabaseUrl, env.supabaseSecretKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    logEvent("info", "SUPABASE_CLIENT_CREATED", { client: "service-role" });
   }
   return _adminClient;
 }
@@ -87,6 +89,7 @@ export function getSupabaseAuth() {
       auth: { autoRefreshToken: false, persistSession: false },
       global: { fetch: createTimedFetch(globalThis.fetch, SUPABASE_AUTH_REQUEST_TIMEOUT_MS) },
     });
+    logEvent("info", "SUPABASE_CLIENT_CREATED", { client: "auth" });
   }
   return _authClient;
 }
