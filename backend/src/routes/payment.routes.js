@@ -1,18 +1,21 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { paymentController } from "../controllers/payment.controller.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { requireRole } from "../middleware/authorize.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validateRequest.js";
 
 const router = Router();
 
-const onlinePaymentLimiter = rateLimit({
+const cashfreeOrderLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 5,
+});
+
+const cashfreeVerificationLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
   max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
 });
 
 const cashfreeOrderSchema = z.object({
@@ -40,8 +43,8 @@ const statusSchema = z.object({
 });
 
 // Public online Cashfree initiation, backend verification & webhook
-router.post("/payments/cashfree/order", onlinePaymentLimiter, validateBody(cashfreeOrderSchema), paymentController.createCashfreeOrder);
-router.post("/payments/cashfree/verify", onlinePaymentLimiter, validateBody(cashfreeVerifySchema), paymentController.verifyCashfreeOrder);
+router.post("/payments/cashfree/order", cashfreeOrderLimiter, validateBody(cashfreeOrderSchema), paymentController.createCashfreeOrder);
+router.post("/payments/cashfree/verify", cashfreeVerificationLimiter, validateBody(cashfreeVerifySchema), paymentController.verifyCashfreeOrder);
 router.post("/payments/cashfree/webhook", paymentController.handleCashfreeWebhook);
 
 // Staff & Admin offline cash/UPI payment recording

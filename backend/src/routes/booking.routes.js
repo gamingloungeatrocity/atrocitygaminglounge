@@ -1,19 +1,16 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { bookingController } from "../controllers/booking.controller.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { requireRole, requireStaffPermission } from "../middleware/authorize.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validateRequest.js";
 
 const router = Router();
 
-const publicBookingLimiter = rateLimit({
+const publicBookingLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, error: { code: "RATE_LIMIT", message: "Too many booking requests. Please try again shortly." } },
+  max: 10,
 });
 
 const createBookingSchema = z

@@ -1,18 +1,16 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { groupBookingController } from "../controllers/groupBooking.controller.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { requireRole, requireStaffPermission } from "../middleware/authorize.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validateRequest.js";
 
 const router = Router();
 
-const limiter = rateLimit({
+const limiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
-  max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
+  max: 5,
 });
 
 const createGroupSchema = z.object({

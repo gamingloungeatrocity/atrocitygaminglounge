@@ -22,6 +22,7 @@ import { pricingRepository } from "../src/repositories/pricing.repository.js";
 import { settingsRepository } from "../src/repositories/settings.repository.js";
 import { tournamentRepository } from "../src/repositories/tournament.repository.js";
 import { mapDatabaseError } from "../src/utils/errors.js";
+import { getIstTodayYmd } from "../src/utils/time.js";
 
 function mockRes() {
   const res = {
@@ -141,8 +142,10 @@ describe("Booking Conflict Prevention & Range Math", () => {
     settingsRepository.get = async () => ({ opening_time: "10:00:00", closing_time: "11:00:00" });
 
     try {
+      const tomorrow = new Date(`${getIstTodayYmd().ymd}T00:00:00Z`);
+      tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
       const result = await availabilityService.getAvailability({
-        date: "2026-12-01",
+        date: tomorrow.toISOString().slice(0, 10),
         durationMinutes: 20,
       });
       assert.equal(result.durationMinutes, 20);
@@ -716,6 +719,44 @@ describe("Express REST API Security Integration", () => {
     const json = await res.json();
     assert.equal(res.status, 200);
     assert.equal(json.success, true);
+  });
+
+  it("protects the client IP diagnostic and disables caching", async () => {
+    const previousSecret = process.env.IP_DEBUG_SECRET;
+    process.env.IP_DEBUG_SECRET = "test-debug-secret";
+
+    try {
+      for (const headers of [{}, { "X-Debug-Token": "incorrect" }]) {
+        const unauthorized = await fetch(`${baseUrl}/api/debug/client-ip`, { headers });
+        assert.equal(unauthorized.status, 401);
+        assert.equal(unauthorized.headers.get("cache-control"), "no-store");
+      }
+
+      const response = await fetch(`${baseUrl}/api/debug/client-ip`, {
+        headers: {
+          "X-Debug-Token": "test-debug-secret",
+          "X-Forwarded-For": "203.0.113.17",
+          "CF-Connecting-IP": "198.51.100.22",
+          "True-Client-IP": "192.0.2.31",
+        },
+      });
+      const json = await response.json();
+
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(json.data.ip, "203.0.113.17");
+      assert.deepEqual(json.data.ips, ["203.0.113.17"]);
+      assert.equal(json.data.socketRemoteAddress, "::ffff:127.0.0.1");
+      assert.equal(json.data.xForwardedFor, "203.0.113.17");
+      assert.equal(json.data.cfConnectingIp, "198.51.100.22");
+      assert.equal(json.data.trueClientIp, "192.0.2.31");
+    } finally {
+      if (previousSecret === undefined) {
+        delete process.env.IP_DEBUG_SECRET;
+      } else {
+        process.env.IP_DEBUG_SECRET = previousSecret;
+      }
+    }
   });
 
   it("blocks unauthenticated access to protected Admin, Staff, Bookings & Payments endpoints", async () => {
