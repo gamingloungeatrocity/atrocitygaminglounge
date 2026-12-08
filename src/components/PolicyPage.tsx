@@ -84,7 +84,6 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
   const policy = POLICIES[kind];
 
   useEffect(() => {
-    document.title = `${policy.title} | ${BUSINESS.name}`;
     window.scrollTo({ top: 0 });
   }, [policy.title]);
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BookingPrefill } from "@/data/site";
 import { AuthProvider } from "@/context/auth";
 import { BookingContext } from "@/context/booking";
@@ -26,6 +26,7 @@ import { BackNavigationProvider } from "@/context/backNavigation";
 import { AppErrorBoundary, ErrorPage } from "@/components/ErrorPage";
 import { PolicyPage } from "@/components/PolicyPage";
 import { loadBookingConfirmation } from "@/lib/booking-confirmation";
+import { updatePageMetadata } from "@/lib/seo";
 
 function PublicWebsite() {
   const [booking, setBooking] = useState<{ open: boolean; prefill: BookingPrefill }>(() => ({
@@ -82,6 +83,10 @@ function PublicWebsite() {
 
 export default function App() {
   const { route } = useAppRoute();
+
+  useEffect(() => {
+    updatePageMetadata(route);
+  }, [route]);
 
   return (
     <AppErrorBoundary>

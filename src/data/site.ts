@@ -344,7 +344,7 @@ export const FAQS: FaqItem[] = [
   {
     category: "Bookings",
     q: "How do I book a session?",
-    a: "Tap “Book Now”, choose your console (PS4 or PS4 Pro), package, date and time, then send the request — it opens WhatsApp with your details pre-filled so our team can confirm your slot quickly. Prefer talking? Call us on +91 9025785087.",
+    a: "Tap “Book Now”, choose a service and enter the requested details, then submit the form. Once the website saves your booking or tournament registration, it shows a reference, amount and payment status. Use Pay Now to pay online; sending the saved summary on WhatsApp is optional and does not confirm payment. For help, call us on +91 9025785087.",
   },
   {
     category: "Bookings",

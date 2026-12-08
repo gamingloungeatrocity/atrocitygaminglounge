@@ -25,7 +25,9 @@ const TAB_ITEMS = [
 function GroupPanel() {
   const { openBooking } = useBooking();
   const { pricing } = usePublicData();
-  const wholeLoungePrice = pricing.find((p) => p.category === "whole_lounge" && p.is_active)?.price ?? 2500;
+  const wholeLoungePrice = pricing.find((p) => p.category === "whole_lounge" && p.is_active)?.price;
+  const hasWholeLoungePrice =
+    typeof wholeLoungePrice === "number" && Number.isFinite(wholeLoungePrice) && wholeLoungePrice > 0;
   return (
     <div className="grid animate-fade-up gap-6 lg:grid-cols-5">
       <article className="hud relative overflow-hidden rounded-3xl border border-white/10 lg:col-span-3">
@@ -50,9 +52,15 @@ function GroupPanel() {
             Reserve the entire gaming lounge exclusively for your crew for a selected duration — locking both our PS4 and PS4 Pro stations privately for your group.
           </p>
           <div className="mt-6 flex items-end gap-3">
-            <span className="font-display text-5xl font-black leading-none">
-              <PriceCounter value={Number(wholeLoungePrice)} rupeeClassName="text-[0.8em]" />
-            </span>
+            {hasWholeLoungePrice ? (
+              <span className="font-display text-5xl font-black leading-none">
+                <PriceCounter value={wholeLoungePrice} rupeeClassName="text-[0.8em]" />
+              </span>
+            ) : (
+              <span className="font-tech text-sm font-bold uppercase tracking-wider text-white/65">
+                Price unavailable — call to confirm
+              </span>
+            )}
             <span className="pb-1 font-tech text-sm font-bold uppercase tracking-[0.2em] text-white/60">Whole Lounge</span>
           </div>
           <ul className="mt-7 grid gap-3 sm:grid-cols-2">
@@ -64,7 +72,7 @@ function GroupPanel() {
             ))}
           </ul>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" onClick={() => openBooking({ service: "group" })}>
+            <Button size="lg" disabled={!hasWholeLoungePrice} onClick={() => openBooking({ service: "group" })}>
               <PartyPopper /> Book Group Event
             </Button>
             <Button size="lg" variant="outline" href={telHref}>
@@ -236,7 +244,12 @@ export function Events() {
         </Reveal>
 
         <div id="events-panel" role="tabpanel" aria-labelledby={`events-tab-${tab}`} className="mt-10">
-          {tab === "tournaments" ? <TournamentPanel /> : <GroupPanel />}
+          <div hidden={tab !== "group"}>
+            <GroupPanel />
+          </div>
+          <div hidden={tab !== "tournaments"}>
+            <TournamentPanel />
+          </div>
         </div>
       </div>
     </section>
