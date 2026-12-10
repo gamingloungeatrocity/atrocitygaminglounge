@@ -4,7 +4,7 @@ import type { AppRoute } from "@/lib/router";
 const SITE_URL = "https://www.atrocitygaming.in.net";
 const SITE_NAME = "Atrocity Gaming";
 const SITE_TITLE = "Atrocity Gaming | PS4 Gaming in Kavindapadi, Erode";
-const SOCIAL_IMAGE = `${SITE_URL}/og-image.jpg`;
+const SOCIAL_IMAGE = `${SITE_URL}/og-image.png`;
 const WEBSITE_STRUCTURED_DATA_ID = "website-structured-data";
 const STRUCTURED_DATA_ID = "business-structured-data";
 const DESCRIPTION =
