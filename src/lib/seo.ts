@@ -2,10 +2,15 @@ import { BUSINESS } from "@/data/site";
 import type { AppRoute } from "@/lib/router";
 
 const SITE_URL = "https://www.atrocitygaming.in.net";
+const SITE_NAME = "Atrocity Gaming";
+const SITE_TITLE = "Atrocity Gaming | PS4 Gaming in Kavindapadi, Erode";
 const SOCIAL_IMAGE = `${SITE_URL}/og-image.jpg`;
+const WEBSITE_STRUCTURED_DATA_ID = "website-structured-data";
 const STRUCTURED_DATA_ID = "business-structured-data";
 const DESCRIPTION =
-  "Play PS4 and PS4 Pro games, join group events, and find local tournaments at Atrocity Gaming Lounge in Kavindapadi, Erode. Open daily, 10 AM–10 PM.";
+  "Experience premium PlayStation gaming at Atrocity Gaming Lounge in Kavindapadi, Erode. Enjoy PS4 and PS4 Pro gaming, group sessions, exciting tournaments and an immersive gaming atmosphere.";
+const INITIAL_WEBSITE_SCHEMA =
+  document.getElementById(WEBSITE_STRUCTURED_DATA_ID)?.textContent?.trim() ?? "";
 const INITIAL_BUSINESS_SCHEMA =
   document.getElementById(STRUCTURED_DATA_ID)?.textContent?.trim() ?? "";
 
@@ -19,7 +24,7 @@ interface PageMetadata {
 
 const PAGE_METADATA: Record<AppRoute, PageMetadata> = {
   public: {
-    title: "Atrocity Gaming Lounge | PS4 Gaming in Kavindapadi, Erode",
+    title: SITE_TITLE,
     description: DESCRIPTION,
     path: "/",
     publicPage: true,
@@ -101,6 +106,21 @@ function setBusinessStructuredData(include: boolean) {
   document.head.append(script);
 }
 
+function setWebsiteStructuredData(include: boolean) {
+  const existing = document.getElementById(WEBSITE_STRUCTURED_DATA_ID);
+  if (!include) {
+    existing?.remove();
+    return;
+  }
+  if (existing || !INITIAL_WEBSITE_SCHEMA) return;
+
+  const script = document.createElement("script");
+  script.id = WEBSITE_STRUCTURED_DATA_ID;
+  script.type = "application/ld+json";
+  script.textContent = INITIAL_WEBSITE_SCHEMA;
+  document.head.append(script);
+}
+
 export function updatePageMetadata(route: AppRoute) {
   const page = PAGE_METADATA[route];
   const isPublicPage = page.publicPage === true;
@@ -108,10 +128,11 @@ export function updatePageMetadata(route: AppRoute) {
   setMeta("name", "description", page.description);
   setMeta("name", "robots", page.robots ?? "index, follow");
   setCanonical(page.path);
+  setWebsiteStructuredData(isPublicPage);
   setBusinessStructuredData(isPublicPage);
 
   setMeta("property", "og:type", isPublicPage ? "website" : null);
-  setMeta("property", "og:site_name", isPublicPage ? BUSINESS.name : null);
+  setMeta("property", "og:site_name", isPublicPage ? SITE_NAME : null);
   setMeta("property", "og:title", isPublicPage ? page.title : null);
   setMeta("property", "og:description", isPublicPage ? page.description : null);
   setMeta("property", "og:url", page.path ? new URL(page.path, SITE_URL).href : null);
